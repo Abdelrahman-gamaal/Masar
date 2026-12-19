@@ -23,6 +23,7 @@ const schema = z
     DB_PASSWORD: z.string().min(1),
 
     MASAR_ACCESS_PASSWORD: z.string().min(32).optional(),
+    DB_SERVER_PUBLIC_KEY_BASE64: z.string().min(1).optional(),
   })
   .refine(
     (data) =>

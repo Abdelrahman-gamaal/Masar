@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.log
+**/coverage
+backend-node-modules-backup/
+backend-package-lock.backup.json
+backups/
+docs/
+preview/
