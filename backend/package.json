@@ -1,0 +1,35 @@
+{
+  "name": "progress-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PROGRESS V1 API",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "db:migrate": "node src/database/migrate.js migrations",
+    "db:seed": "node src/database/migrate.js seeders",
+    "db:verify": "node src/database/verify-schema.js",
+    "smoke": "node scripts/smoke-api.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "mysql2": "^3.14.0",
+    "pino": "^9.6.0",
+    "sequelize": "^6.37.7",
+    "umzug": "^3.8.2",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "sequelize": {
+      "uuid": "11.1.1"
+    },
+    "semver": "7.8.6"
+  }
+}

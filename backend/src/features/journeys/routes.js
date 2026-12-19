@@ -1,0 +1,12 @@
+import {Router} from 'express';
+import validate from '../../middlewares/validate.middleware.js';
+import respond from '../../utils/respond.js';
+import {params,noQuery,schema} from '../map/validation.js';
+import * as service from './service.js';
+const router=Router();
+router.post('/journeys',validate({body:schema.journeyCreate,query:noQuery}),respond((p,b)=>service.create(b),201));
+router.get('/journeys',validate({query:noQuery}),respond(service.list));
+router.get('/journeys/:id',validate({params,query:noQuery}),respond(p=>service.detail(p.id)));
+router.patch('/journeys/:id',validate({params,body:schema.journeyPatch,query:noQuery}),respond((p,b)=>service.edit(p.id,b)));
+router.delete('/journeys/:id',validate({params,query:noQuery}),respond(p=>service.remove(p.id),204));
+export default router;

@@ -1,0 +1,44 @@
+# Replace progress.example.com and certificate paths before installing.
+# Use your existing HTTPS certificate; never enable Basic Auth over HTTP.
+server {
+    listen 80;
+    server_name progress.example.com;
+    return 301 https://progress.example.com$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name progress.example.com;
+    ssl_certificate /etc/letsencrypt/live/progress.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/progress.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # PROGRESS V1 is a personal app with a single owner and no in-app authentication.
+    # This access boundary protects BOTH the static UI and the API.
+    auth_basic "Private PROGRESS workspace";
+    auth_basic_user_file /etc/nginx/.progress.htpasswd;
+    root /var/www/progress;
+    index index.html;
+    client_max_body_size 5m;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Authorization "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+    }
+    location /assets/ {
+        try_files $uri =404;
+        expires 7d;
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

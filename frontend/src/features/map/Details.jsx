@@ -1,0 +1,36 @@
+import React,{useState,useRef,useEffect} from 'react';
+import ReactMarkdown from 'react-markdown';
+import {X,MoreHorizontal,ChevronRight,GitBranch,Plus,Check,FileText,PlayCircle,Github,ExternalLink,GripVertical,ArrowUp,ArrowDown} from 'lucide-react';
+import {Status,IconButton} from '../../lib/components.jsx';
+import {labels} from '../../lib/api.js';
+import {useMap} from './store.js';
+import {roadNodes,branchNodes} from './graph.jsx';
+function blockers(map,m){let a=[];const required=id=>map.sideRoads.filter(r=>r.originMilestoneId===id&&r.requirementType==='REQUIRED');function walk(n){const rs=required(n.id);if(!rs.length){if(n.status!=='COMPLETED')a.push(n);return}for(const r of rs)roadNodes(map,'SIDE',r.id).forEach(walk)}required(m.id).forEach(r=>roadNodes(map,'SIDE',r.id).forEach(walk));return a}
+const ignore=()=>{};
+export function Quick({map,m,openPanel,openDialog}){
+ const [menu,setMenu]=useState(false),mutate=useMap(s=>s.mutate),busy=useMap(s=>s.busy);
+ const blocked=blockers(map,m);
+ return <aside className="quick"><div className="row"><span className="quick-symbol"><CircleIcon/></span><div className="grow"><strong>{m.name}</strong><Status value={m.status}/></div><IconButton icon={MoreHorizontal} label="More actions" onClick={()=>setMenu(!menu)}/><IconButton icon={ChevronRight} label="Open details" onClick={()=>openPanel('notes')}/></div>{m.description&&<p className="muted quick-description">{m.description}</p>}
+ {m.isActualTask?<button className="primary full" disabled={busy>0} onClick={()=>mutate('/milestones/'+m.id,'PATCH',{status:m.status==='COMPLETED'?'IN_PROGRESS':'COMPLETED'}).catch(ignore)}><Check size={16}/>{m.status==='COMPLETED'?'Reopen milestone':'Mark complete'}</button>:<div className="blocked">{blocked.length? <><b>{blocked.length} required {blocked.length===1?'task':'tasks'} remaining</b><small>{blocked.map(n=>n.name).join(', ')}</small></>:<small>Completed automatically</small>}</div>}
+ <div className="row quick-actions"><button onClick={()=>openPanel('notes')}>Edit details</button><button onClick={()=>openPanel('resources')}>Resources ({m.resources.length})</button></div>
+ {menu&&<div className="quick-menu"><button onClick={()=>openDialog('branch')}>Add side road</button><button onClick={()=>openDialog('insert')}>Insert after</button>{m.isRoot?<><button onClick={()=>openDialog('reparent')}>Reparent road</button><button onClick={()=>openDialog('roadSettings')}>Road settings</button></>:<button onClick={()=>openDialog('move')}>Move / reorder</button>}<button className="danger" onClick={()=>openDialog('delete')}>Delete {m.isRoot?'road':'milestone'}</button></div>}</aside>
+}
+function CircleIcon(){return <GitBranch size={19}/>}
+function kind(url){try{const u=new URL(url),h=u.hostname.toLowerCase();if(h==='youtu.be'||h==='youtube.com'||h.endsWith('.youtube.com')||h==='vimeo.com')return [PlayCircle,'Video'];if(h==='github.com'||h.endsWith('.github.com'))return [Github,'GitHub'];if(u.pathname.length>1)return [FileText,'Article']}catch{}return [ExternalLink,'Other']}
+export function Details({map,m,tab,setTab,close,openDialog}){
+ const draft=useMap(s=>s.draft),flush=useMap(s=>s.flush),mutate=useMap(s=>s.mutate),order=useMap(s=>s.orderResources),busy=useMap(s=>s.busy);
+ const timer=useRef(null),drag=useRef(null),[preview,setPreview]=useState(false);
+ useEffect(()=>()=>clearTimeout(timer.current),[]);
+ const update=(key,value)=>{draft(m.id,{[key]:value});clearTimeout(timer.current);timer.current=setTimeout(()=>flush().catch(ignore),800)};
+ const save=()=>{clearTimeout(timer.current);flush().catch(ignore)};
+ const resources=[...m.resources];
+ const move=(from,to)=>{if(from===to||from<0||to<0||to>=resources.length)return;const ids=resources.map(r=>r.id);ids.splice(to,0,ids.splice(from,1)[0]);order(m.id,ids).catch(ignore)};
+ const road=map.sideRoads.find(r=>r.id===m.roadId&&m.roadType==='SIDE');
+ const blocked=blockers(map,m);
+ return <aside className="details-panel"><div className="row"><h2>{m.name}</h2><span className="spacer"/><IconButton icon={X} label="Close details" onClick={()=>{save();close()}}/></div><div className="row detail-status"><Status value={m.status}/><span className="spacer"/><small>{road?road.requirementType==='REQUIRED'?'Required road':'Optional road':'Main road'}</small></div>
+ {m.isActualTask?<div className="row detail-buttons"><button className="primary grow" disabled={busy>0} onClick={()=>mutate('/milestones/'+m.id,'PATCH',{status:m.status==='COMPLETED'?'IN_PROGRESS':'COMPLETED'}).catch(ignore)}>{m.status==='COMPLETED'?'Reopen':'✓ Mark complete'}</button><select aria-label="Change status" value={m.status} onChange={e=>mutate('/milestones/'+m.id,'PATCH',{status:e.target.value}).catch(ignore)}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>:<p className="muted">Automatic completion · {blocked.length} required remaining</p>}
+ <div className="section"><label>Name<input value={m.name} maxLength={150} onChange={e=>update('name',e.target.value)} onBlur={save}/></label><label>Description<textarea rows={3} value={m.description||''} onChange={e=>update('description',e.target.value||null)} onBlur={save}/></label></div>
+ <div className="tabs"><button className={tab==='notes'?'active':''} onClick={()=>setTab('notes')}>Notes</button><button className={tab==='resources'?'active':''} onClick={()=>setTab('resources')}>Resources ({resources.length})</button></div>
+ {tab==='notes'?<><div className="row"><small>Markdown</small><span className="spacer"/><button className="ghost" onClick={()=>setPreview(!preview)}>{preview?'Edit':'Preview'}</button></div>{preview?<div className="markdown"><ReactMarkdown components={{a:({node,...props})=><a {...props} target="_blank" rel="noopener noreferrer"/>}}>{m.notes||'No notes yet.'}</ReactMarkdown></div>:<textarea rows={9} aria-label="Notes" value={m.notes||''} onChange={e=>update('notes',e.target.value||null)} onBlur={save}/>}</>:<><div className="row"><small>{resources.length} resources</small><span className="spacer"/><button className="ghost" onClick={()=>openDialog('resource')}><Plus size={14}/> Add</button></div>{!resources.length&&<p className="muted">No resources yet.</p>}{resources.map((r,i)=>{const [I,k]=kind(r.url);return <div key={r.id} className="resource-row" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(drag.current!==null){move(drag.current,i);drag.current=null}}}><I size={17}/><div className="grow"><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a><small>{k}</small></div><IconButton icon={MoreHorizontal} label={'Edit '+r.title} onClick={()=>openDialog('resource',r)}/><span draggable onDragStart={e=>{drag.current=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))}} onDragEnd={()=>drag.current=null} className="grip" title="Drag to reorder"><GripVertical size={17}/></span><div className="resource-arrows"><IconButton icon={ArrowUp} label="Move resource up" disabled={i===0} onClick={()=>move(i,i-1)}/><IconButton icon={ArrowDown} label="Move resource down" disabled={i===resources.length-1} onClick={()=>move(i,i+1)}/></div></div>})}</>}
+ <div className="section"><button className="danger ghost" onClick={()=>openDialog('delete')}>Delete {m.isRoot?'road':'milestone'}</button></div></aside>
+}

@@ -1,0 +1,10 @@
+import { mutate } from '../map/store.js';
+import * as op from '../map/operations.js';
+import { milestoneDto,getMilestone } from '../progress/service.js';
+const output=({graph,result,ids})=>milestoneDto(graph,getMilestone(graph,ids.milestone.get(result)));
+export const create=async b=>output(await mutate(b.roadType==='MAIN'?'main':'side',b.roadId,g=>op.addMilestone(g,b)));
+export const patch=async(id,b)=>output(await mutate('milestone',id,g=>op.patchMilestone(g,id,b)));
+export const reorder=async(id,b)=>output(await mutate('milestone',id,g=>op.reorder(g,id,b)));
+export const move=async(id,b)=>output(await mutate('milestone',id,g=>op.move(g,id,b)));
+export const remove=id=>mutate('milestone',id,g=>op.simpleDelete(g,id));
+export const smartDelete=(id,b)=>mutate('milestone',id,g=>op.smartDelete(g,id,b));
